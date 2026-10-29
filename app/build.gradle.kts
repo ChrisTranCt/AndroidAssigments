@@ -4,7 +4,7 @@ plugins {
 
 android {
     namespace = "com.example.androidassigments"
-    compileSdk = 34
+    compileSdk = 35
 
     defaultConfig {
         applicationId = "com.example.androidassigments"
@@ -33,6 +33,7 @@ android {
 
 dependencies {
 
+    implementation(libs.activity.ktx)
     implementation(libs.appcompat)
     implementation(libs.material)
     implementation(libs.activity)
