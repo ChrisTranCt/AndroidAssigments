@@ -24,14 +24,22 @@
         <activity
             android:name=".LoginActivity"
             android:exported="false"
+            android:parentActivityName=".MainActivity"
             android:windowSoftInputMode="adjustResize" />
         <activity
             android:name=".ListItemsActivity"
             android:exported="false"
+            android:parentActivityName=".LoginActivity"
             android:windowSoftInputMode="adjustResize" />
         <activity
             android:name=".ChatWindow"
             android:exported="false"
+            android:parentActivityName=".MainActivity"
+            android:windowSoftInputMode="adjustResize" />
+        <activity
+            android:name=".TestToolbar"
+            android:exported="false"
+            android:theme="@style/Theme.AndroidAssigments"
             android:windowSoftInputMode="adjustResize" />
     </application>
 

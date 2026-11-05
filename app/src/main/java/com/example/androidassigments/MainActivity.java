@@ -49,6 +49,11 @@ public class MainActivity extends AppCompatActivity {
             Intent intent = new Intent(MainActivity.this, ChatWindow.class);
             startActivity(intent);
         });
+        Button testToolbarButton = findViewById(R.id.test_toolbar_button);
 
+        testToolbarButton.setOnClickListener(v -> {
+            Intent intent = new Intent(MainActivity.this, TestToolbar.class);
+            startActivity(intent);
+        });
     }
 }
