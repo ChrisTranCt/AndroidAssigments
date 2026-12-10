@@ -1,6 +1,6 @@
 
 package com.example.androidassigments;
-
+import android.content.Intent;
 import android.os.Bundle;
 import android.content.Context;
 import android.content.ContentValues;
@@ -13,29 +13,39 @@ import android.widget.Button;
 import android.widget.EditText;
 import android.widget.ListView;
 import android.widget.TextView;
-
+import android.content.res.Configuration;
 import androidx.appcompat.app.AppCompatActivity;
 
 import java.util.ArrayList;
 
 public class ChatWindow extends AppCompatActivity {
-
+    private boolean useTwoPaneLayout;
     private static final String ACTIVITY_NAME = "ChatWindow";
-
+    private static final int MESSAGE_DETAILS_REQUEST = 21;
+    public static final int MESSAGE_REMOVED = 22;
     private ListView chatList;
     private EditText messageInput;
     private Button sendButton;
-
+    private boolean isTablet;
     private ArrayList<String> messages;
     private ChatAdapter messageAdapter;
-
     private SQLiteDatabase db;
-
+    private Cursor cursor;
     @Override
+
     protected void onCreate(Bundle savedInstanceState) {
+
         super.onCreate(savedInstanceState);
         setContentView(R.layout.activity_chat_window);
+        setContentView(R.layout.activity_chat_window);
 
+        isTablet = findViewById(
+                R.id.message_details_container
+        ) != null;
+        useTwoPaneLayout = isTablet
+                && getResources().getConfiguration().orientation
+                == android.content.res.Configuration.ORIENTATION_LANDSCAPE;
+        chatList = findViewById(R.id.chat_list);
         chatList = findViewById(R.id.chat_list);
         messageInput = findViewById(R.id.message_input);
         sendButton = findViewById(R.id.send_button);
@@ -47,7 +57,7 @@ public class ChatWindow extends AppCompatActivity {
         db = helper.getWritableDatabase();
 
         // Retrieve existing messages from the database
-        Cursor cursor = db.query(
+         cursor = db.query(
                 ChatDatabaseHelper.TABLE_NAME,
                 null,
                 null,
@@ -85,12 +95,57 @@ public class ChatWindow extends AppCompatActivity {
             }
         }
 
-        cursor.close();
+
 
         // Create the adapter after loading messages
         messageAdapter = new ChatAdapter(this);
         chatList.setAdapter(messageAdapter);
+        chatList.setOnItemClickListener((parent, view, position, id) -> {
 
+            // Get the selected message and its database ID
+            String chosenMessage = messageAdapter.getItem(position);
+            long chosenMessageId = id;
+
+            // Package the selected message information
+            Bundle detailBundle = new Bundle();
+            detailBundle.putString("message", chosenMessage);
+            detailBundle.putLong("messageId", chosenMessageId);
+
+            if (useTwoPaneLayout) {
+
+                // Create the Fragment for the tablet
+                MessageFragment detailFragment =
+                        new MessageFragment(this);
+
+                detailFragment.setArguments(detailBundle);
+
+                // Display the Fragment beside the chat list
+                androidx.fragment.app.FragmentTransaction detailTransaction =
+                        getSupportFragmentManager().beginTransaction();
+
+                detailTransaction.replace(
+                        R.id.message_details_container,
+                        detailFragment
+                );
+
+                detailTransaction.commit();
+
+            } else {
+
+                // Open the details Activity on a phone
+                Intent detailIntent = new Intent(
+                        ChatWindow.this,
+                        MessageDetails.class
+                );
+
+                detailIntent.putExtras(detailBundle);
+
+                startActivityForResult(
+                        detailIntent,
+                        MESSAGE_DETAILS_REQUEST
+                );
+            }
+        });
         // Send button listener
         sendButton.setOnClickListener(v -> {
 
@@ -109,19 +164,34 @@ public class ChatWindow extends AppCompatActivity {
                 );
 
                 // Add the message to the ArrayList
-                messages.add(message);
-
-                messageAdapter.notifyDataSetChanged();
+                refreshMessages();
 
                 messageInput.setText("");
             }
         });
     }
+    @Override
+    protected void onActivityResult(int requestCode, int resultCode, Intent data) {
+        super.onActivityResult(requestCode, resultCode, data);
 
+        if (requestCode == MESSAGE_DETAILS_REQUEST
+                && resultCode == MESSAGE_REMOVED
+                && data != null) {
+
+            long chosenMessageId = data.getLongExtra("messageId", -1);
+
+            if (chosenMessageId != -1) {
+                removeStoredMessage(chosenMessageId);
+            }
+        }
+    }
     @Override
     protected void onDestroy() {
 
-        // Close the database
+        if (cursor != null && !cursor.isClosed()) {
+            cursor.close();
+        }
+
         if (db != null && db.isOpen()) {
             db.close();
         }
@@ -144,7 +214,21 @@ public class ChatWindow extends AppCompatActivity {
         public String getItem(int position) {
             return messages.get(position);
         }
+        @Override
+        public long getItemId(int position) {
 
+            cursor.moveToPosition(position);
+
+            return cursor.getLong(
+                    cursor.getColumnIndexOrThrow(
+                            ChatDatabaseHelper.KEY_ID
+                    )
+            );
+        }
+        @Override
+        public boolean hasStableIds() {
+            return true;
+        }
         @Override
         public View getView(int position, View convertView,
                             android.view.ViewGroup parent) {
@@ -167,5 +251,59 @@ public class ChatWindow extends AppCompatActivity {
 
             return result;
         }
+
     }
+    private void refreshMessages() {
+
+        // Close the old cursor
+        if (cursor != null && !cursor.isClosed()) {
+            cursor.close();
+        }
+
+        // Clear existing messages
+        messages.clear();
+
+        // Query the database again
+        cursor = db.query(
+                ChatDatabaseHelper.TABLE_NAME,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null
+        );
+
+        // Load messages into the ArrayList
+        if (cursor.moveToFirst()) {
+
+            do {
+                String message = cursor.getString(
+                        cursor.getColumnIndexOrThrow(
+                                ChatDatabaseHelper.KEY_MESSAGE
+                        )
+                );
+
+                messages.add(message);
+
+            } while (cursor.moveToNext());
+        }
+
+        // Update the ListView
+        messageAdapter.notifyDataSetChanged();
+    }
+
+    public void removeStoredMessage(long chosenMessageId) {
+
+        // Delete the selected message using its database ID.
+        db.delete(
+                ChatDatabaseHelper.TABLE_NAME,
+                ChatDatabaseHelper.KEY_ID + "=?",
+                new String[]{String.valueOf(chosenMessageId)}
+        );
+
+        // Refresh the message list after deletion.
+        refreshMessages();
+    }
+
 }
