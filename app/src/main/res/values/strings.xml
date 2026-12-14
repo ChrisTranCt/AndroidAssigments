@@ -1,5 +1,5 @@
 <resources>
-    <string name="Title">AndroidAssigments</string>
+    <string name="app_name">AndroidAssigments</string>
     <string name="hello_message">Hello World!</string>
-    <string name="ButtonText">"I\'m a button</string>"
+    <string name="ButtonText">Im a button</string>
 </resources>
